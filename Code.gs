@@ -1,4 +1,4 @@
-// Delivery Assistant V2 — private standalone Apps Script project.
+// Delivery Assistant V2.1 — private standalone Apps Script project.
 const TZ = 'Europe/Helsinki';
 // Configure only an employer-approved HTTPS origin in private Script Properties.
 function base_(){const url=String(props_().getProperty('FALCON_BASE_URL')||'').replace(/\/$/,'');if(!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/i.test(url))throw Error('Configure an approved FALCON_BASE_URL.');return url;}
@@ -30,7 +30,10 @@ function date_(d){
   return s;
 }
 function shiftDate_(d,n){ const x=new Date(date_(d)+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); }
-function activeDate_(){ const today=local_('yyyy-MM-dd'); return Number(local_('HH'))>=18?shiftDate_(today,1):today; }
+function deliveryDateAt_(stamp, rolloverHour){const [today,time]=stamp.split(' ');return Number(time.slice(0,2))>=rolloverHour?shiftDate_(today,1):today;}
+function activeDate_(){return deliveryDateAt_(local_('yyyy-MM-dd HH:mm'),13);}
+// Keep the previous completion cutoff independent of the dashboard display.
+function latestFinalizableDate_(){return deliveryDateAt_(local_('yyyy-MM-dd HH:mm'),18);}
 function cutoff_(){const c=props_().getProperty('APP_CUTOVER_DATE'); if(!c)throw Error('Set APP_CUTOVER_DATE in Script Properties.');return date_(c);}
 function ts_(){return new Date().toISOString();}
 function zero_(){return Object.fromEntries(PAPERS.map(p=>[p,0]));}
@@ -59,7 +62,7 @@ function view_(b,d){
   const ready=perRoute.length>0&&perRoute.every(r=>r.status==='RETRIEVED');
   const pendingReady=pending.every(r=>r.status==='RETRIEVED');
   const required=zero_();if(pendingReady)for(const r of pending)for(const k of PAPERS)required[k]+=r.counts[k];
-  return {date:d,activeDate:activeDate_(),autoSync:!c&&d===activeDate_()&&a.current.length>0&&props_().getProperty('FALCON_AUTOMATION_APPROVED')==='YES'&&props_().getProperty('FALCON_PAUSED')!=='YES'&&(!ready||perRoute.some(r=>!r.at||Date.now()-Date.parse(r.at)>600000)),pushConfigured:Boolean(props_().getProperty('PUSHOVER_TOKEN')&&props_().getProperty('PUSHOVER_USER')),today:local_('yyyy-MM-dd'),routes:Object.values(map),assignment:a,progress:p,completed:c,perRoute,ready,pendingReady,required:pendingReady?required:null,phone:props_().getProperty('SUPERVISOR_PHONE')||'',cutover:cutoff_(),dailyMessage:c?dailyMessage_(d,c.items.map(x=>x.id)):null};
+  return {date:d,activeDate:activeDate_(),latestFinalizableDate:latestFinalizableDate_(),autoSync:!c&&d===activeDate_()&&a.current.length>0&&props_().getProperty('FALCON_AUTOMATION_APPROVED')==='YES'&&props_().getProperty('FALCON_PAUSED')!=='YES'&&(!ready||perRoute.some(r=>!r.at||Date.now()-Date.parse(r.at)>600000)),pushConfigured:Boolean(props_().getProperty('PUSHOVER_TOKEN')&&props_().getProperty('PUSHOVER_USER')),today:local_('yyyy-MM-dd'),routes:Object.values(map),assignment:a,progress:p,completed:c,perRoute,ready,pendingReady,required:pendingReady?required:null,phone:props_().getProperty('SUPERVISOR_PHONE')||'',cutover:cutoff_(),dailyMessage:c?dailyMessage_(d,c.items.map(x=>x.id)):null};
 }
 function dailyMessage_(d,ids){return d.split('-').reverse().join('/')+'\n\n'+ids.join('\n')+'\n\nEnd';}
 function initializeApp(){return locked_(()=>{
@@ -82,7 +85,7 @@ function saveAssignments_(b,p){
   return view_(b,from);
 }
 function saveProgress_(b,p){const d=date_(p.date),a=assignment_(b,d);if(d<cutoff_()||completed_(b,d))throw Error('Shift is not editable.');if(Number(p.revision)!==a.revision)throw Error('Assignments changed; reload first.');const done=routeList_(p.done,priceMap_(b));if(done.some(id=>!a.current.includes(id)))throw Error('Delivered routes must be assigned.');const inventory=inventory_(p.inventory);upsert_(b,'App Shifts',[d,JSON.stringify(done),JSON.stringify(inventory),p.confirmed===true],r=>keyDate_(r[0])===d);return view_(b,d);}
-function finalize_(b,p){const d=date_(p.date);if(d<cutoff_())throw Error('Before cutover.');if(d>activeDate_())throw Error('Cannot finalize a future shift.');const c=completed_(b,d);if(c)return view_(b,d);const a=assignment_(b,d),map=priceMap_(b);if(Number(p.revision)!==a.revision)throw Error('Assignments changed; reload first.');const done=p.allowPartial===true?routeList_(p.done,map):a.current;if(!done.length||done.some(id=>!a.current.includes(id)))throw Error('Select valid delivered routes.');const items=done.map(id=>{const price=map[id]?.price;if(price==null)throw Error('Missing App Price: '+id);return {id,price};});upsert_(b,'App Completed',[d,JSON.stringify(items),ts_(),false],r=>keyDate_(r[0])===d);return view_(b,d);}
+function finalize_(b,p){const d=date_(p.date);if(d<cutoff_())throw Error('Before cutover.');if(d>latestFinalizableDate_())throw Error('Cannot finalize a future shift.');const c=completed_(b,d);if(c)return view_(b,d);const a=assignment_(b,d),map=priceMap_(b);if(Number(p.revision)!==a.revision)throw Error('Assignments changed; reload first.');const done=p.allowPartial===true?routeList_(p.done,map):a.current;if(!done.length||done.some(id=>!a.current.includes(id)))throw Error('Select valid delivered routes.');const items=done.map(id=>{const price=map[id]?.price;if(price==null)throw Error('Missing App Price: '+id);return {id,price};});upsert_(b,'App Completed',[d,JSON.stringify(items),ts_(),false],r=>keyDate_(r[0])===d);return view_(b,d);}
 function markDaily_(b,d){const c=completed_(b,d);if(!c)throw Error('Finish shift first.');upsert_(b,'App Completed',[d,JSON.stringify(c.items),c.savedAt,true],r=>keyDate_(r[0])===d);return view_(b,d);}
 
 // Read-only Falcon integration: no delivery start/end/delay operations.

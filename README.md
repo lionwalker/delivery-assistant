@@ -1,6 +1,6 @@
 # Delivery Assistant
 
-**v2.0.0 — Mobile-first workflow redesign**
+**v2.1.0 — Overnight delivery date handling**
 
 A mobile-first workflow automation application for night-time newspaper delivery. It replaces repetitive route planning, paper-count aggregation and payroll reporting tasks with a Google Apps Script web app backed by Google Sheets. Built for a real personal delivery workflow, with iterative improvements informed by day-to-day use.
 
@@ -10,11 +10,11 @@ Night delivery work requires preparation for the next delivery date, changing ro
 
 ## Features in this release
 
-- Dark, mobile-first dashboard with inline paper counts and zero quantities hidden.
-- Weekly planner supports nonconsecutive days and full assignment replacement.
-- Automatic paper retrieval after active assignment changes and on eligible dashboard loads.
-- One-action finalization for all assigned routes, with a partial-delivery fallback.
-- Optional Pushover iPhone notifications alongside email; no separate stock confirmation.
+- Dashboard defaults to tomorrow at 13:00 Europe/Helsinki time, including on resume.
+- Separate 18:00 cutoff for finalizing tomorrow's delivery.
+- Date selection for reviewing previous shifts, plus rollover checks while open.
+- Handles midnight, year-end, leap years and Finnish summer/winter time.
+- Retains V2 scheduling, notifications and one-action completion.
 
 ## Architecture
 
@@ -82,7 +82,7 @@ The public portfolio copy deliberately removes the real provider hostname, sprea
 
 ## Limitations
 
-Known issue: the original publication mapping uses VIKO; corrected in v2.2.0. WhatsApp sending requires user confirmation; no native offline support or finalized-shift correction UI. Local tests do not establish end-to-end live reliability. Historical releases are retained for review; use the latest corrected version for new testing.
+Known issue: repeated page loads can contact the provider; VIKO mapping is incorrect. Both addressed in v2.2.0. WhatsApp sending requires user confirmation; no native offline support or finalized-shift correction UI. Local tests do not establish end-to-end live reliability. Historical releases are retained for review; use the latest corrected version for new testing.
 
 ## Development notes
 

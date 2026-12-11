@@ -16,6 +16,15 @@ assert.equal(call('shiftDate_','2026-12-31',1),'2027-01-01');
 assert.equal(call('dailyMessage_','2026-12-09',['1000001','1000002']),'09/12/2026\n\n1000001\n1000002\n\nEnd');
 if(process.argv[2]){result=normal(call('parseSummary_',fs.readFileSync(process.argv[2],'utf8'),'2026-12-09','1000002'));assert.equal(result.status,'RETRIEVED');assert.equal(result.counts.HS,16);assert.equal(result.counts.KEU,11);assert.equal(result.counts.HBL,1);console.log('Supplied HTML fixture passed.');}
 console.log('All local parser, date, and message tests passed.');
+// V2.1 default delivery date and separate completion cutoff.
+for(const [stamp,expected] of [['2026-12-09 00:00','2026-12-09'],['2026-12-09 12:59','2026-12-09'],['2026-12-09 13:00','2026-12-10'],['2026-12-09 23:59','2026-12-10'],['2026-12-10 00:00','2026-12-10'],['2026-12-31 13:00','2027-01-01'],['2028-02-28 13:00','2028-02-29']])assert.equal(call('deliveryDateAt_',stamp,13),expected);
+assert.equal(call('deliveryDateAt_','2026-12-09 13:00',18),'2026-12-09');
+assert.equal(call('deliveryDateAt_','2026-12-09 18:00',18),'2026-12-10');
+const html=fs.readFileSync(__dirname+'/Index.html','utf8');
+const uiCtx=vm.createContext({Date,Intl});
+vm.runInContext(html.match(/const shift=\(d,n\)=>\{[^}]+\};/)[0]+'\n'+html.match(/function localDashboardDate\([\s\S]*?\n\}/)[0],uiCtx);
+for(const [utc,expected] of [['2026-12-09T10:59:00Z','2026-12-09'],['2026-12-09T11:00:00Z','2026-12-10'],['2026-07-09T09:59:00Z','2026-07-09'],['2026-07-09T10:00:00Z','2026-07-10'],['2026-12-31T11:00:00Z','2027-01-01'],['2026-12-09T22:00:00Z','2026-12-10']])assert.equal(uiCtx.localDashboardDate(new Date(utc)),expected);
+console.log('V2.1 rollover: 13:00, winter/summer Finnish time, midnight, year boundary and completion cutoff passed.');
 // Billing migration and price snapshots: mock only the sheet adapter.
 ctx.priceMap_=()=>({'1000001':{legacy:15,price:25},'1000002':{legacy:13,price:27}});
 ctx.cutoff_=()=> '2027-01-03';ctx.local_=()=> '2027-01-16';
@@ -24,7 +33,7 @@ const fakeBook={getSheetByName:()=>({getLastRow:()=>4,getRange:()=>({getValues:(
 result=normal(call('billing_',fakeBook,'2027-01-16',true));assert.equal(result.total,32);assert.equal(result.count,2);assert.equal(result.warnings.length,0);assert.match(result.message,/January 2027/);assert.match(result.message,/1000001: 2 times/);
 console.log('Mock billing: cutover, duplicate overlap, year filter, and frozen price passed.');
 // V2 one-action finalization, price snapshot and revision guards (mocked storage).
-let saved=null;ctx.activeDate_=()=> '2027-01-03';ctx.assignment_=()=>({current:['1000001','1000002'],revision:4});ctx.completed_=()=>saved;ctx.view_=()=>saved;ctx.upsert_=(b,n,values)=>{assert.equal(n,'App Completed');saved={items:JSON.parse(values[1])};};
+let saved=null;ctx.activeDate_=()=> '2027-01-03';ctx.latestFinalizableDate_=()=> '2027-01-03';ctx.assignment_=()=>({current:['1000001','1000002'],revision:4});ctx.completed_=()=>saved;ctx.view_=()=>saved;ctx.upsert_=(b,n,values)=>{assert.equal(n,'App Completed');saved={items:JSON.parse(values[1])};};
 assert.throws(()=>call('finalize_',{}, {date:'2027-01-03',revision:3}),/Assignments changed/);
 assert.throws(()=>call('finalize_',{}, {date:'2027-01-04',revision:4}),/future shift/);
 result=normal(call('finalize_',{}, {date:'2027-01-03',revision:4}));assert.deepEqual(result.items,[{id:'1000001',price:25},{id:'1000002',price:27}]);

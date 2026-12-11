@@ -2,6 +2,14 @@
 
 Release snapshots imported retrospectively; not original commit timestamps.
 
+## v2.1.0 — Overnight delivery date handling
+
+- Dashboard defaults to tomorrow at 13:00 Europe/Helsinki time, including on resume.
+- Separate 18:00 cutoff for finalizing tomorrow's delivery.
+- Date selection for reviewing previous shifts, plus rollover checks while open.
+- Handles midnight, year-end, leap years and Finnish summer/winter time.
+- Retains V2 scheduling, notifications and one-action completion.
+
 ## v2.0.0 — Mobile-first workflow redesign
 
 - Dark, mobile-first dashboard with inline paper counts and zero quantities hidden.
