@@ -1,0 +1,25 @@
+// Run locally with Node.js. Does not contact Falcon or Google.
+const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
+const ctx=vm.createContext({console,Date});vm.runInContext(fs.readFileSync(__dirname+'/Code.gs','utf8'),ctx);
+const call=(name,...args)=>ctx[name](...args);const normal=x=>JSON.parse(JSON.stringify(x));
+function summary(rows,total,route='1000002',date='2026-12-09'){return `<main><h1>Delivery ${date}</h1><p class="text-center lead">${route} Demo Route 2</p><table><thead><tr><th>Titles</th><th>Copies</th></tr></thead><tbody>${rows.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</tbody><tfoot><tr><td>TOTAL</td><td>${total}</td></tr></tfoot></table></main>`;}
+let result=normal(call('parseSummary_',summary([['HS',16],['KEU',11],['HBL',1],['EP57',77]],105),'2026-12-09','1000002'));assert.equal(result.status,'RETRIEVED');assert.deepEqual(result.counts,{HS:16,KEU:11,HBL:1,KAUL:0,Bundle:0,SISA:0,VIKO:0});
+assert.equal(call('parseSummary_',summary([],0),'2026-12-09','1000002').status,'PENDING_PUBLICATION');
+assert.throws(()=>call('parseSummary_',summary([['HS',16]],15),'2026-12-09','1000002'),/Total mismatch/);
+assert.throws(()=>call('parseSummary_',summary([['HS',16]],16),'2026-12-10','1000002'),/Route\/date mismatch/);
+assert.throws(()=>call('parseSummary_',summary([['HS',16]],16),'2026-12-09','1000001'),/Route\/date mismatch/);
+assert.equal(call('parseSummary_',summary([['Bundle',2],['HS',1]],3),'2026-12-09','1000002').counts.Bundle,2);
+assert.deepEqual(normal(call('period_','2027-01-01',true)),{start:'2026-12-16',end:'2026-12-31'});
+assert.deepEqual(normal(call('period_','2027-01-16',true)),{start:'2027-01-01',end:'2027-01-15'});
+assert.deepEqual(normal(call('period_','2028-02-28',false)),{start:'2028-02-16',end:'2028-02-29'});
+assert.equal(call('shiftDate_','2026-12-31',1),'2027-01-01');
+assert.equal(call('dailyMessage_','2026-12-09',['1000001','1000002']),'09/12/2026\n\n1000001\n1000002\n\nEnd');
+if(process.argv[2]){result=normal(call('parseSummary_',fs.readFileSync(process.argv[2],'utf8'),'2026-12-09','1000002'));assert.equal(result.status,'RETRIEVED');assert.equal(result.counts.HS,16);assert.equal(result.counts.KEU,11);assert.equal(result.counts.HBL,1);console.log('Supplied HTML fixture passed.');}
+console.log('All local parser, date, and message tests passed.');
+// Billing migration and price snapshots: mock only the sheet adapter.
+ctx.priceMap_=()=>({'1000001':{legacy:15,price:25},'1000002':{legacy:13,price:27}});
+ctx.cutoff_=()=> '2027-01-03';ctx.local_=()=> '2027-01-16';
+ctx.rows_=(b,n)=>n==='App Completed'?[['2027-01-03','[{"id":"1000001","price":17}]','',false]]:[];
+const fakeBook={getSheetByName:()=>({getLastRow:()=>4,getRange:()=>({getValues:()=>[['2027-01-02','1000001'],['2027-01-03','1000001'],['2026-01-02','1000002']]})})};
+result=normal(call('billing_',fakeBook,'2027-01-16',true));assert.equal(result.total,32);assert.equal(result.count,2);assert.equal(result.warnings.length,0);assert.match(result.message,/January 2027/);assert.match(result.message,/1000001: 2 times/);
+console.log('Mock billing: cutover, duplicate overlap, year filter, and frozen price passed.');

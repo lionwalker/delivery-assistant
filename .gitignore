@@ -1,0 +1,14 @@
+# Private configuration and deployment metadata
+.env
+.env.*
+!.env.example
+.clasp.json
+.clasprc.json
+*.har
+*.log
+private/
+credentials*.json
+secrets*.json
+node_modules/
+.DS_Store
+Thumbs.db
