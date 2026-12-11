@@ -74,6 +74,29 @@ Tests use anonymized, generated HTML and mocked data, without contacting Google 
 
 The public portfolio copy deliberately removes the real provider hostname, spreadsheet ID, default depot and operational route identifiers. Configure those privately if authorized. It is not a public demo or a provider API product. Keep `ALLOW_LIVE_SHEET` unset during testing. The provider adapter assumes the original HTML/login contract and is not guaranteed to work with other providers.
 
+## Application Screenshots
+
+### Dashboard and Route Scheduling
+
+<p align="center">
+  <img src="screenshots/dashboard.jpg" width="280" alt="Dashboard">
+  <img src="screenshots/weekly-schedule.jpg" width="280" alt="Weekly Schedule">
+</p>
+
+### Paper Collection and Billing
+
+<p align="center">
+  <img src="screenshots/paper-counts.jpg" width="280" alt="Paper Counts">
+  <img src="screenshots/billing.jpg" width="280" alt="Billing">
+</p>
+
+### Settings and Notifications
+
+<p align="center">
+  <img src="screenshots/settings.jpg" width="280" alt="Settings">
+  <img src="screenshots/notification.jpg" width="280" alt="Notification">
+</p>
+
 ## Data integrity and safety
 
 - Preserve legacy prices in column B; use column C for current app prices. Completed records retain their applied price.
