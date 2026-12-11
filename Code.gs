@@ -1,8 +1,8 @@
-// Delivery Assistant V2.1 — private standalone Apps Script project.
+// Delivery Assistant V2.2 — private standalone Apps Script project.
 const TZ = 'Europe/Helsinki';
 // Configure only an employer-approved HTTPS origin in private Script Properties.
 function base_(){const url=String(props_().getProperty('FALCON_BASE_URL')||'').replace(/\/$/,'');if(!/^https:\/\/[a-z0-9.-]+(?::[0-9]+)?$/i.test(url))throw Error('Configure an approved FALCON_BASE_URL.');return url;}
-const PAPERS = ['HS','KEU','HBL','KAUL','Bundle','SISA','VIKO'];
+const PAPERS = ['HS','KEU','HBL','KAUL','Bundle','SISA','VKO'];
 // The original sheet ID is private configuration, not source code.
 const TABS = {
   'App Assignments': ['Date','Original routes JSON','Current routes JSON','Revision'],
@@ -38,9 +38,10 @@ function cutoff_(){const c=props_().getProperty('APP_CUTOVER_DATE'); if(!c)throw
 function ts_(){return new Date().toISOString();}
 function zero_(){return Object.fromEntries(PAPERS.map(p=>[p,0]));}
 function json_(v,fallback){return v===''||v==null?fallback:JSON.parse(String(v));}
-function rows_(b,n){ const s=b.getSheetByName(n); if(!s)throw Error('Run initializeApp first: '+n); const last=s.getLastRow(); return last<2?[]:s.getRange(2,1,last-1,s.getLastColumn()).getValues(); }
+const readMemo_ = new Map();
+function rows_(b,n){ if(readMemo_.has(n))return readMemo_.get(n); const s=b.getSheetByName(n); if(!s)throw Error('Run initializeApp first: '+n); const last=s.getLastRow(); const data=last<2?[]:s.getRange(2,1,last-1,TABS[n]?.length||s.getLastColumn()).getValues(); readMemo_.set(n,data);return data; }
 function keyDate_(v){try{return date_(v);}catch(e){return '';}}
-function upsert_(b,n,values,match){const s=b.getSheetByName(n);const i=rows_(b,n).findIndex(match);const row=i<0?s.getLastRow()+1:i+2;if(row>s.getMaxRows())s.insertRowsAfter(s.getMaxRows(),50);s.getRange(row,1,1,values.length).setValues([values]);}
+function upsert_(b,n,values,match){const s=b.getSheetByName(n);const i=rows_(b,n).findIndex(match);const row=i<0?s.getLastRow()+1:i+2;if(row>s.getMaxRows())s.insertRowsAfter(s.getMaxRows(),50);s.getRange(row,1,1,values.length).setValues([values]);readMemo_.delete(n);}
 function locked_(fn){const l=LockService.getScriptLock();if(!l.tryLock(25000))throw Error('Another operation is running. Please retry.');try{return fn();}finally{SpreadsheetApp.flush();l.releaseLock();}}
 function priceMap_(b){
   const s=b.getSheetByName('Prices');if(!s)throw Error('Prices tab missing.');
@@ -55,14 +56,14 @@ function progress_(b,d){const r=rows_(b,'App Shifts').find(r=>keyDate_(r[0])===d
 function completed_(b,d){const r=rows_(b,'App Completed').find(r=>keyDate_(r[0])===d);return r?{items:json_(r[1],[]),savedAt:String(r[2]),sent:r[3]===true}:null;}
 function inventory_(obj){const out=zero_();for(const p of PAPERS){const v=obj&&obj[p];if(!Number.isSafeInteger(v)||v<0||v>100000)throw Error('Enter a nonnegative whole count for '+p);out[p]=v;}return out;}
 function view_(b,d){
-  const a=assignment_(b,d), p=progress_(b,d), c=completed_(b,d), map=priceMap_(b);
+  const a=assignment_(b,d), c=completed_(b,d), map=priceMap_(b);
   const records=rows_(b,'App Paper Counts').filter(r=>keyDate_(r[0])===d&&Number(r[2])===a.revision);
-  const perRoute=a.current.map(id=>{const r=records.find(r=>String(r[1])===id);return r?{id,status:String(r[3]),counts:json_(r[4],null),at:String(r[5])}:{id,status:'NOT_SYNCED',counts:null,at:null};});
+  const perRoute=a.current.map(id=>{const r=records.find(r=>String(r[1])===id);if(!r)return {id,status:'NOT_SYNCED',counts:null,at:null};const counts=json_(r[4],null);const valid=counts&&PAPERS.every(k=>Number.isSafeInteger(counts[k])&&counts[k]>=0);return {id,status:r[3]==='RETRIEVED'&&!valid?'REFRESH_REQUIRED':String(r[3]),counts:valid?counts:null,at:String(r[5])};});
   const pending=perRoute;
   const ready=perRoute.length>0&&perRoute.every(r=>r.status==='RETRIEVED');
   const pendingReady=pending.every(r=>r.status==='RETRIEVED');
   const required=zero_();if(pendingReady)for(const r of pending)for(const k of PAPERS)required[k]+=r.counts[k];
-  return {date:d,activeDate:activeDate_(),latestFinalizableDate:latestFinalizableDate_(),autoSync:!c&&d===activeDate_()&&a.current.length>0&&props_().getProperty('FALCON_AUTOMATION_APPROVED')==='YES'&&props_().getProperty('FALCON_PAUSED')!=='YES'&&(!ready||perRoute.some(r=>!r.at||Date.now()-Date.parse(r.at)>600000)),pushConfigured:Boolean(props_().getProperty('PUSHOVER_TOKEN')&&props_().getProperty('PUSHOVER_USER')),today:local_('yyyy-MM-dd'),routes:Object.values(map),assignment:a,progress:p,completed:c,perRoute,ready,pendingReady,required:pendingReady?required:null,phone:props_().getProperty('SUPERVISOR_PHONE')||'',cutover:cutoff_(),dailyMessage:c?dailyMessage_(d,c.items.map(x=>x.id)):null};
+  return {date:d,activeDate:activeDate_(),latestFinalizableDate:latestFinalizableDate_(),pushConfigured:Boolean(props_().getProperty('PUSHOVER_TOKEN')&&props_().getProperty('PUSHOVER_USER')),today:local_('yyyy-MM-dd'),routes:Object.values(map),assignment:a,completed:c,perRoute,ready,pendingReady,required:pendingReady?required:null,phone:props_().getProperty('SUPERVISOR_PHONE')||'',cutover:cutoff_(),dailyMessage:c?dailyMessage_(d,c.items.map(x=>x.id)):null};
 }
 function dailyMessage_(d,ids){return d.split('-').reverse().join('/')+'\n\n'+ids.join('\n')+'\n\nEnd';}
 function initializeApp(){return locked_(()=>{
@@ -82,7 +83,7 @@ function saveAssignments_(b,p){
   const ids=routeList_(p.routes,priceMap_(b));const candidates=days.map(d=>({d,a:assignment_(b,d),p:progress_(b,d),c:completed_(b,d)}));
   for(const x of candidates){if(x.c)throw Error('Already finalized: '+x.d);if(x.p.done.some(id=>!ids.includes(id)))throw Error('Cannot remove a delivered route: '+x.d);}
   for(const x of candidates){if(same_(x.a.current,ids)&&x.a.revision)continue;upsert_(b,'App Assignments',[x.d,JSON.stringify(x.a.revision?x.a.original:ids),JSON.stringify(ids),x.a.revision+1],r=>keyDate_(r[0])===x.d);}
-  return view_(b,from);
+  return {...view_(b,from),week:schedule_(b,from)};
 }
 function saveProgress_(b,p){const d=date_(p.date),a=assignment_(b,d);if(d<cutoff_()||completed_(b,d))throw Error('Shift is not editable.');if(Number(p.revision)!==a.revision)throw Error('Assignments changed; reload first.');const done=routeList_(p.done,priceMap_(b));if(done.some(id=>!a.current.includes(id)))throw Error('Delivered routes must be assigned.');const inventory=inventory_(p.inventory);upsert_(b,'App Shifts',[d,JSON.stringify(done),JSON.stringify(inventory),p.confirmed===true],r=>keyDate_(r[0])===d);return view_(b,d);}
 function finalize_(b,p){const d=date_(p.date);if(d<cutoff_())throw Error('Before cutover.');if(d>latestFinalizableDate_())throw Error('Cannot finalize a future shift.');const c=completed_(b,d);if(c)return view_(b,d);const a=assignment_(b,d),map=priceMap_(b);if(Number(p.revision)!==a.revision)throw Error('Assignments changed; reload first.');const done=p.allowPartial===true?routeList_(p.done,map):a.current;if(!done.length||done.some(id=>!a.current.includes(id)))throw Error('Select valid delivered routes.');const items=done.map(id=>{const price=map[id]?.price;if(price==null)throw Error('Missing App Price: '+id);return {id,price};});upsert_(b,'App Completed',[d,JSON.stringify(items),ts_(),false],r=>keyDate_(r[0])===d);return view_(b,d);}
@@ -123,7 +124,7 @@ function billing_(b,reference,previous){
 }
 function markBilling_(b,p){const bill=billing_(b,date_(p.date),Boolean(p.previous));if(!bill.closed||bill.warnings.length)throw Error('Billing period is open or has unresolved warnings.');if(p.paid&&!bill.sent)throw Error('Mark sent first.');upsert_(b,'App Billing',[bill.start,bill.end,true,Boolean(p.paid)||bill.paid],r=>keyDate_(r[0])===bill.start);return billing_(b,date_(p.date),Boolean(p.previous));}
 function schedule_(b,d){const weekday=new Date(d+'T12:00:00Z').getUTCDay();const start=shiftDate_(d,-((weekday+6)%7));return Array.from({length:7},(_,i)=>{const date=shiftDate_(start,i);const a=assignment_(b,date);return {date,routes:a.current,completed:!!completed_(b,date),editable:date>=cutoff_()&&!completed_(b,date)};});}
-function app(action,p){p=p||{};return locked_(()=>{const b=book_();switch(action){case 'view':return view_(b,p.date?date_(p.date):activeDate_());case 'assign':return saveAssignments_(b,p);case 'schedule':return schedule_(b,date_(p.date));case 'progress':throw Error('Inventory tracking is disabled in V2.');case 'sync':{const d=date_(p.date),v=sync_(b,d);if(v.ready&&d===activeDate_()&&!v.completed)notify_('ready_'+d+'_'+v.assignment.revision,'Delivery Assistant: paper counts retrieved','Open Delivery Assistant to review the latest paper counts before pickup.');return v;}case 'finish':return finalize_(b,p);case 'dailySent':return markDaily_(b,date_(p.date));case 'billing':return billing_(b,p.date?date_(p.date):local_('yyyy-MM-dd'),Boolean(p.previous));case 'billingSent':return markBilling_(b,p);default:throw Error('Unknown action.');}});}
+function app(action,p){p=p||{};const run=()=>{const b=book_();switch(action){case 'view':{const d=p.date?date_(p.date):activeDate_();return {...view_(b,d),week:schedule_(b,d)};}case 'assign':return saveAssignments_(b,p);case 'schedule':return schedule_(b,date_(p.date));case 'progress':throw Error('Inventory tracking is disabled in V2.');case 'sync':{const d=date_(p.date),v=sync_(b,d);if(v.ready&&d===activeDate_()&&!v.completed)notify_('ready_'+d+'_'+v.assignment.revision,'Delivery Assistant: paper counts retrieved','Open Delivery Assistant to review the latest paper counts before pickup.');return v;}case 'finish':return finalize_(b,p);case 'dailySent':return markDaily_(b,date_(p.date));case 'billing':return billing_(b,p.date?date_(p.date):local_('yyyy-MM-dd'),Boolean(p.previous));case 'billingSent':return markBilling_(b,p);default:throw Error('Unknown action.');}};return ['view','schedule','billing'].includes(action)?run():locked_(run);}
 function installAutomation(){if(props_().getProperty('FALCON_AUTOMATION_APPROVED')!=='YES')throw Error('Enable approved automation first.');book_();removeAutomation();ScriptApp.newTrigger('automationTick').timeBased().everyMinutes(10).create();console.log('10-minute trigger installed.');}
 function removeAutomation(){for(const t of ScriptApp.getProjectTriggers())if(t.getHandlerFunction()==='automationTick')ScriptApp.deleteTrigger(t);}
 function push_(title,message){const p=props_(),token=p.getProperty('PUSHOVER_TOKEN'),user=p.getProperty('PUSHOVER_USER');if(!token||!user)throw Error('Configure PUSHOVER_TOKEN and PUSHOVER_USER.');const r=UrlFetchApp.fetch('https://api.pushover.net/1/messages.json',{method:'post',payload:{token,user,title,message},followRedirects:false,muteHttpExceptions:true});if(r.getResponseCode()!==200||JSON.parse(r.getContentText()).status!==1)throw Error('Push delivery rejected. Check private configuration.');}

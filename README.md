@@ -1,6 +1,6 @@
 # Delivery Assistant
 
-**v2.1.0 — Overnight delivery date handling**
+**v2.2.0 — Cached data and performance improvements**
 
 A mobile-first workflow automation application for night-time newspaper delivery. It replaces repetitive route planning, paper-count aggregation and payroll reporting tasks with a Google Apps Script web app backed by Google Sheets. Built for a real personal delivery workflow, with iterative improvements informed by day-to-day use.
 
@@ -10,11 +10,12 @@ Night delivery work requires preparation for the next delivery date, changing ro
 
 ## Features in this release
 
-- Dashboard defaults to tomorrow at 13:00 Europe/Helsinki time, including on resume.
-- Separate 18:00 cutoff for finalizing tomorrow's delivery.
-- Date selection for reviewing previous shifts, plus rollover checks while open.
-- Handles midnight, year-end, leap years and Finnish summer/winter time.
-- Retains V2 scheduling, notifications and one-action completion.
+- Dashboard and paper pages display saved counts without automatically contacting the provider on navigation.
+- Manual refresh, active assignment changes and scheduled polling still retrieve live counts.
+- Corrects publication code `VIKO` to `VKO`; legacy cached counts require fresh retrieval.
+- Reuses loaded views and billing data for up to 60 seconds; includes weekly schedule in the view response.
+- Memoizes sheet rows within a server execution and separates read-only operations from write locks.
+- Retains 13:00 rollover, weekly planning, price snapshots and optional push notifications.
 
 ## Architecture
 
@@ -82,7 +83,7 @@ The public portfolio copy deliberately removes the real provider hostname, sprea
 
 ## Limitations
 
-Known issue: repeated page loads can contact the provider; VIKO mapping is incorrect. Both addressed in v2.2.0. WhatsApp sending requires user confirmation; no native offline support or finalized-shift correction UI. Local tests do not establish end-to-end live reliability. Historical releases are retained for review; use the latest corrected version for new testing.
+Performance changes are not a measured latency benchmark. Refresh once after upgrading to replace cached VIKO records. WhatsApp sending requires user confirmation; no native offline support or finalized-shift correction UI. Local tests do not establish end-to-end live reliability. Historical releases are retained for review; use the latest corrected version for new testing.
 
 ## Development notes
 
