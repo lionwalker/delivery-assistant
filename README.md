@@ -90,11 +90,10 @@ The public portfolio copy deliberately removes the real provider hostname, sprea
   <img src="screenshots/billing.jpg" width="280" alt="Billing">
 </p>
 
-### Settings and Notifications
+### Settings
 
 <p align="center">
   <img src="screenshots/settings.jpg" width="280" alt="Settings">
-  <img src="screenshots/notification.jpg" width="280" alt="Notification">
 </p>
 
 ## Data integrity and safety
