@@ -23,3 +23,16 @@ ctx.rows_=(b,n)=>n==='App Completed'?[['2027-01-03','[{"id":"1000001","price":17
 const fakeBook={getSheetByName:()=>({getLastRow:()=>4,getRange:()=>({getValues:()=>[['2027-01-02','1000001'],['2027-01-03','1000001'],['2026-01-02','1000002']]})})};
 result=normal(call('billing_',fakeBook,'2027-01-16',true));assert.equal(result.total,32);assert.equal(result.count,2);assert.equal(result.warnings.length,0);assert.match(result.message,/January 2027/);assert.match(result.message,/1000001: 2 times/);
 console.log('Mock billing: cutover, duplicate overlap, year filter, and frozen price passed.');
+// V2 one-action finalization, price snapshot and revision guards (mocked storage).
+let saved=null;ctx.activeDate_=()=> '2027-01-03';ctx.assignment_=()=>({current:['1000001','1000002'],revision:4});ctx.completed_=()=>saved;ctx.view_=()=>saved;ctx.upsert_=(b,n,values)=>{assert.equal(n,'App Completed');saved={items:JSON.parse(values[1])};};
+assert.throws(()=>call('finalize_',{}, {date:'2027-01-03',revision:3}),/Assignments changed/);
+assert.throws(()=>call('finalize_',{}, {date:'2027-01-04',revision:4}),/future shift/);
+result=normal(call('finalize_',{}, {date:'2027-01-03',revision:4}));assert.deepEqual(result.items,[{id:'1000001',price:25},{id:'1000002',price:27}]);
+ctx.priceMap_=()=>({'1000001':{legacy:15,price:50},'1000002':{legacy:13,price:60}});assert.equal(call('finalize_',{}, {date:'2027-01-03',revision:4}).items[0].price,25);
+saved=null;assert.throws(()=>call('finalize_',{}, {date:'2027-01-03',revision:4,allowPartial:true,done:[]}),/valid delivered/);
+result=normal(call('finalize_',{}, {date:'2027-01-03',revision:4,allowPartial:true,done:['1000002']}));assert.deepEqual(result.items,[{id:'1000002',price:60}]);
+saved=null;const dates=normal(call('schedule_',{},'2027-01-03'));assert.equal(dates[0].date,'2026-12-28');assert.equal(dates[6].date,'2027-01-03');
+// Selected, nonconsecutive dates. Mock sheet writes and existing progress.
+ctx.progress_=()=>({done:[]});ctx.assignment_=()=>({current:[],original:[],revision:0});let writes=[];ctx.upsert_=(b,n,values)=>{assert.equal(n,'App Assignments');writes.push(values);};
+call('saveAssignments_',{}, {date:'2027-01-03',dates:['2027-01-03','2027-01-05'],routes:['1000001']});assert.deepEqual(writes.map(r=>r[0]),['2027-01-03','2027-01-05']);
+console.log('V2 mock tests: finalize all/partial, stale revision, frozen prices, week rollover, selected dates passed.');

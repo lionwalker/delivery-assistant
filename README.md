@@ -1,6 +1,6 @@
 # Delivery Assistant
 
-**v1.0.0 — Initial automation platform**
+**v2.0.0 — Mobile-first workflow redesign**
 
 A mobile-first workflow automation application for night-time newspaper delivery. It replaces repetitive route planning, paper-count aggregation and payroll reporting tasks with a Google Apps Script web app backed by Google Sheets. Built for a real personal delivery workflow, with iterative improvements informed by day-to-day use.
 
@@ -10,11 +10,11 @@ Night delivery work requires preparation for the next delivery date, changing ro
 
 ## Features in this release
 
-- Date-range route planning with per-day assignment replacement.
-- Authenticated, read-only newspaper summary retrieval; validates route, date and table totals.
-- Combined paper quantities, physical inventory reconciliation and individual route completion.
-- Fixed applied prices at finalization; separate legacy and app price columns.
-- Half-month billing and prefilled WhatsApp messages; optional email alerts.
+- Dark, mobile-first dashboard with inline paper counts and zero quantities hidden.
+- Weekly planner supports nonconsecutive days and full assignment replacement.
+- Automatic paper retrieval after active assignment changes and on eligible dashboard loads.
+- One-action finalization for all assigned routes, with a partial-delivery fallback.
+- Optional Pushover iPhone notifications alongside email; no separate stock confirmation.
 
 ## Architecture
 
@@ -69,6 +69,7 @@ Tests use anonymized, generated HTML and mocked data, without contacting Google 
 | `FALCON_AUTOMATION_APPROVED` | `YES` only with employer authorization |
 | `SUPERVISOR_PHONE` | Optional verified international number |
 | `NOTIFY_EMAIL` | Optional personal notification email |
+| `PUSHOVER_USER`, `PUSHOVER_TOKEN` | Optional private push credentials |
 
 The public portfolio copy deliberately removes the real provider hostname, spreadsheet ID, default depot and operational route identifiers. Configure those privately if authorized. It is not a public demo or a provider API product. Keep `ALLOW_LIVE_SHEET` unset during testing. The provider adapter assumes the original HTML/login contract and is not guaranteed to work with other providers.
 
